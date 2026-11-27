@@ -45,4 +45,3 @@ xterm -geometry 80x20+494-0 &
 # https://wiki.archlinux.org/title/Zoom_Meetings
 # Default is otherwise 'x11' not 'X11'
 export XDG_SESSION_TYPE=X11
-exec dbus-launch leftwm
