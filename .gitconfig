@@ -41,3 +41,5 @@
     updateRefs = true
 [help]
     autocorrect = prompt
+[gitbin]
+	defaultBranch = main
