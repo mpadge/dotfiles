@@ -60,7 +60,9 @@
     scratchpad: [
         (name: "Alacritty", args: None, value: "alacritty", x: 860, y: 390, height: 300, width: 200),
     ],
-    window_rules: [],
+    window_rules: [
+        (window_title: "zoom_linux_float_video_window", spawn_as_type: Normal, spawn_floating: false),
+    ],
     disable_current_tag_swap: false,
     disable_tile_drag: false,
     disable_window_snap: true,
