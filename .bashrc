@@ -17,8 +17,6 @@
 
 export BASE_PATH='/<some>/<where>'
 export CODE_PATH="$BASE_PATH/<some>/<where>"
-export BASE_PATH='/data/mega'
-export CODE_PATH="$BASE_PATH/code/repos"
 export CLAUDE_CONFIG_DIR="$BASE_PATH/claude"
 export EDITOR='nvim'
 export NVIM_COLOUR_SCHEME="none"
@@ -194,9 +192,7 @@ if ! shopt -oq posix; then
 fi
 
 # nvm
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"                   # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion" # This loads nvm bash_completion
+[ -f /usr/share/nvm/init-nvm.sh ] && source /usr/share/nvm/init-nvm.sh
 
 # conda
 [ -f /opt/miniconda3/etc/profile.d/conda.sh ] && source /opt/miniconda3/etc/profile.d/conda.sh
