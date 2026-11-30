@@ -8,8 +8,8 @@ COMP=clang
 #COMPXX=g++
 #COMP=gcc
 
-# WFLAGS=-Wall -pedantic -Wconversion -Wno-ignored-optimization-argument
-WFLAGS=-Wall -pedantic
+WFLAGS=-Wall -pedantic -Wconversion -Wno-ignored-optimization-argument
+#WFLAGS=-Wall -pedantic
 
 EXCL_A=/usr/lib/R/library/Rcpp/include
 EXCL_B=/usr/lib/R/library/RcppArmadillo/include
@@ -22,7 +22,7 @@ CXX11=$(CCACHE) $(COMPXX)
 CXX17=$(CCACHE) $(COMPXX)
 CXX17STD=--std=c++17
 CXX1X=$(CCACHE) $(COMPXX)
-CXX17FALGS=$(CXXFLAGS)
+#CXX17FLAGS=$(CXXFLAGS)
 CXXFLAGS=-O $(WFLAGS) -isystem $(EXCL_A) -isystem $(EXCL_B) -isystem $(EXCL_C) -isystem $(EXCL_D) -isystem $(EXCL_E)
 #CXXFLAGS= -O -Wall -pedantic
 
