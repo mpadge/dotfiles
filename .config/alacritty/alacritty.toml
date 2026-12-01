@@ -1,5 +1,5 @@
 general.import = [
-    "~/.config/alacritty/themes/omni.toml"
+    "~/.config/alacritty/alacritty-theme/omni.toml"
 ]
 
 [window]
