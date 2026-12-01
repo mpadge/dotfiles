@@ -176,9 +176,10 @@ git() {
 
 # autojump (https://github.com/wting/autojump), so it works in plain bash as
 # well as tmux
-[[ -s $HOME/.autojump/etc/profile.d/autojump.sh ]] && source $HOME/.autojump/etc/profile.d/autojump.sh
-if [ -f /etc/profile.d/autojump.bash ]; then
-    . /etc/profile.d/autojump.bash
+if [ -s "$HOME/.autojump/etc/profile.d/autojump.sh" ]; then
+    . "$HOME/.autojump/etc/profile.d/autojump.sh"
+elif [ -f /usr/share/autojump/autojump.bash ]; then
+    . /usr/share/autojump/autojump.bash
 fi
 
 # programmable completion (not needed if already enabled in /etc/bash.bashrc
