@@ -13,8 +13,7 @@ ln -s "$SCRIPTPATH"/down /tmp/leftwm-theme-down
 
 # Boot picom or compton if it exists
 if [ -x "$(command -v picom)" ]; then
-  # picom --experimental-backends --config "$SCRIPTPATH"/picom/picom.conf &> /dev/null &
-  picom --config "$SCRIPTPATH"/picom/picom.conf &> /dev/null &
+  picom --backend glx --config "$SCRIPTPATH"/picom/picom.conf &> /dev/null &
 elif [ -x "$(command -v compton)" ]; then
   compton &> /dev/null &
 fi
@@ -36,6 +35,7 @@ nm-applet &
 lxqt-policykit-agent &
 xfce4-power-manager &
 numlockx on 
+/<path>/<to>/conky.bash &
 
 #Start Polybar
 export index=0
