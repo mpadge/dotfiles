@@ -34,8 +34,8 @@ blueman-applet &
 nm-applet &
 lxqt-policykit-agent &
 xfce4-power-manager &
-numlockx on 
-/<path>/<to>/conky.bash &
+numlockx on &
+/<path>/<to>/conky.bash
 
 #Start Polybar
 export index=0
