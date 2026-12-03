@@ -14,4 +14,4 @@ pkill picom
 pkill polybar
 pkill dunst
 #pkill xss-lock
-/<path>/<to>/conky.bash stop
+$HOME/.local/bin/conky.bash stop

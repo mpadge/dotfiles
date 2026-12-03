@@ -1,5 +1,5 @@
 
-all: br ca cc gc ir rm re rp tc ts vi zs
+all: br ca cc gc ir lb rm re rp tc ts vi zs
 
 ba:
 	cp ~/.bash_aliases .
@@ -20,6 +20,9 @@ gc:
 
 ir:
 	cp ~/.inputrc .
+
+lb:
+	cp ~/.local/bin/tasks ~/.local/bin/conky.bash ~/.local/bin/conky.lua .local/bin/.
 
 rm:
 	cp ~/.R/Makevars .R/.

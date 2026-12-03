@@ -1,0 +1,290 @@
+#!/usr/bin/env bash
+# Keep the task checkboxes in the task folder consistent.
+#
+# Usage: tasks.bash <command> [ID...]
+#
+# The task folder is $TASKS_PATH, or the current directory if that is unset and
+# it holds a daily.md. The scripts are not in that folder: conky.bash and
+# conky.lua are found next to this file, in ~/.local/bin.
+#
+#   update          Refresh the conky display (runs conky.bash)
+#   done ID...      Tick tasks: the project list first, then every daily,
+#                   weekly or monthly line naming the task, then update
+#   reopen ID...    Untick tasks, as above
+#   drop ID...      Mark tasks dropped [-], as above
+#   part ID...      Mark tasks part done [~], as above
+#   sync            Bring all lines in line with the project lists (no ID given)
+#   check           Report every inconsistency; exit 1 if there are any
+#   help            This text
+#
+# Rules (also in the task folder's AGENTS.md):
+#  - The project lists, */tasks.md, are the single source of truth for status.
+#  - A line naming one task copies that task's status.
+#  - A line naming several tasks ("JOB-07, 18-20", "SS-01 to SS-06") is ticked
+#    only when all of them are done or dropped.
+#  - A [-] on a daily, weekly or monthly line means "moved elsewhere" and is
+#    never changed.
+#
+# Installed as ~/.local/bin/tasks. The dotfiles repo keeps a backup copy.
+
+set -euo pipefail
+export LC_ALL=C.UTF-8
+
+self=$(readlink -f "${BASH_SOURCE[0]}")
+dir=$(dirname "$self") # where the scripts are
+
+usage() { sed -n '2,/^$/p' "$self" | sed 's/^# \{0,1\}//' >&2; }
+
+die() {
+    echo "tasks: $*" >&2
+    exit 2
+}
+
+# Work in the folder holding the task lists.
+use_task_folder() {
+    local data=${TASKS_PATH:-}
+    if [[ -z $data && -f daily.md ]]; then data=$PWD; fi
+    [[ -n $data ]] || die "set TASKS_PATH to the task folder"
+    [[ -f $data/daily.md ]] || die "no daily.md in $data (check TASKS_PATH)"
+    export TASKS_PATH=$data
+    cd "$data"
+}
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+states=$tmp/states
+
+# One line per project task: ID, state, file, line number.
+build_states() {
+    awk '
+        /^- \[.\] \*\*[A-Z][A-Z]+-[0-9]+\*\*/ {
+            match($0, /\*\*[A-Z][A-Z]+-[0-9]+\*\*/)
+            printf "%s\t%s\t%s\t%d\n", substr($0, RSTART + 2, RLENGTH - 4),
+                substr($0, 4, 1), FILENAME, FNR
+        }' */tasks.md >"$states"
+}
+
+# Files with checkboxes that are not project lists.
+other_files() {
+    find . -name '*.md' -not -path './*/tasks.md' -not -path './history/*' \
+        -not -path './.*' ! -name AGENTS.md ! -name CLAUDE.md ! -name TODO.md \
+        ! -name questions.md -printf '%P\n' | sort
+}
+
+# Reads one markdown file. mode: check (report) or sync (rewrite to stdout and
+# report changes on stderr). kind: project or other. only: IDs to restrict
+# sync to, space separated; empty for all.
+read -r -d '' AWK <<'EOF' || true
+function add(p, n,   id) {
+    id = p "-" n
+    if (!(id in seen)) { seen[id] = 1; ids[++nid] = id }
+}
+# Expand the IDs in s, including shorthand: JOB-01, 07; JOB-07-10; SS-01 to SS-06.
+function expand(s,   p, n, last, t, m, k) {
+    delete seen; nid = 0
+    while (match(s, /[A-Z][A-Z]+-[0-9][0-9]/)) {
+        p = substr(s, RSTART, RLENGTH - 3)
+        n = substr(s, RSTART + RLENGTH - 2, 2)
+        s = substr(s, RSTART + RLENGTH)
+        if (s ~ /^[0-9]/) continue
+        add(p, n); last = n
+        while (1) {
+            if (match(s, /^( to |–|-)/)) {
+                t = substr(s, RLENGTH + 1)
+                if (index(t, p "-") == 1) t = substr(t, length(p) + 2)
+                if (t ~ /^[0-9][0-9]/ && substr(t, 3, 1) !~ /[0-9]/) {
+                    m = substr(t, 1, 2)
+                    for (k = last + 1; k <= m + 0; k++) add(p, sprintf("%02d", k))
+                    last = m; s = substr(t, 3); continue
+                }
+            }
+            if (match(s, /^(,| and|, and) [0-9][0-9]/)) {
+                t = s; sub(/^(,| and|, and) /, "", t)
+                if (substr(t, 3, 1) !~ /[0-9]/) {
+                    m = substr(t, 1, 2); add(p, m); last = m
+                    s = substr(t, 3); continue
+                }
+            }
+            break
+        }
+    }
+}
+function problem(msg) { printf "%s:%d: %s\n", name, start, msg; bad = 1 }
+function process(first, last,   i, text, line, cur, n, st, all, anyx, f, c, id, skip, want, link) {
+    text = ""
+    for (i = first; i <= last; i++) text = text " " L[i]
+    line = L[first]
+    cur = substr(line, index(line, "[") + 1, 1)
+    start = first
+    if (cur !~ /[ x~-]/) { problem("checkbox state [" cur "] is not one of [ ] [x] [~] [-]"); return }
+
+    if (kind == "project") {
+        if (line !~ /^- \[.\] \*\*[A-Z][A-Z]+-[0-9][0-9]\*\*/) {
+            problem("project task has no **ID**"); return
+        }
+        if (cur == "-") {
+            if (line !~ /^- \[-\] \*\*[A-Z][A-Z]+-[0-9][0-9]\*\*/) problem("bad format")
+        } else if (line !~ /^- \[.\] \*\*[A-Z][A-Z]+-[0-9][0-9]\*\* P[123]( \([^)]*\))?:/) {
+            problem("expected '- [ ] **ID** P1 (1.5h): text'")
+        }
+        return
+    }
+
+    # Format of the lines in each known file.
+    if (name == "daily.md") {
+        if (match(line, /^- \[.\] \[[A-Z][A-Z]+-[0-9][0-9]\]\([^)]*\) /)) {
+            id = substr(line, index(line, "] [") + 3)
+            id = substr(id, 1, index(id, "]") - 1)
+            link = substr(line, index(line, "](") + 2)
+            link = substr(link, 1, index(link, ")") - 1)
+            if ((id in file) && file[id] != link)
+                problem("link " link " should be " file[id])
+        } else problem("expected '- [ ] [ID](path/tasks.md) text (1.5h)'")
+    } else if (name == "weekly.md" || name == "monthly.md") {
+        if (line !~ /^ *([0-9]+\.|-) \[.\] \*\*P[123]\*\* /)
+            problem("expected '1. [ ] **P1** text (IDs)'")
+    }
+
+    expand(text)
+    if (nid == 0) { problem("checkbox has no task ID"); return }
+    n = nid; skip = 0; all = 1; anyx = 0
+    for (i = 1; i <= n; i++) idl[i] = ids[i]
+    for (i = 1; i <= n; i++) {
+        id = idl[i]
+        if (!(id in state)) { problem("unknown task " id); skip = 1; continue }
+        st = state[id]
+        if (st != "x" && st != "-") all = 0
+        if (st == "x") anyx = 1
+    }
+    if (skip || cur == "-") return
+    if (n == 1) want = state[idl[1]]
+    else if (all) want = anyx ? "x" : "-"
+    else want = (cur == "x") ? " " : cur
+    if (cur == want) return
+
+    if (mode == "check") {
+        if (n == 1) problem("[" cur "] but " idl[1] " is [" want "]")
+        else if (all) problem("[" cur "] but " (n) " tasks are all done")
+        else problem("[" cur "] but not all of its tasks are done")
+    } else {
+        if (only != "") {
+            f = 0
+            for (i = 1; i <= n; i++) if (index(" " only " ", " " idl[i] " ")) f = 1
+            if (!f) return
+        }
+        L[first] = substr(line, 1, index(line, "[")) want substr(line, index(line, "[") + 2)
+        printf "%s:%d: [%s] -> [%s]  %s\n", name, first, cur, want, substr(text, 2, 60) > "/dev/stderr"
+        changed = 1
+    }
+}
+
+FNR == NR { state[$1] = $2; file[$1] = $3; sub(/^\.\//, "", file[$1]); next }
+{ if (FNR == 1) { name = FILENAME; sub(/^\.\//, "", name) } L[FNR] = $0; N = FNR }
+END {
+    i = 1
+    while (i <= N) {
+        if (L[i] ~ /^[ \t]*([-*]|[0-9]+\.) \[.\]/) {
+            j = i
+            while (j < N && L[j + 1] !~ /^[ \t]*$/ && L[j + 1] !~ /^#/ &&
+                   L[j + 1] !~ /^[ \t]*([-*]|[0-9]+\.) /) j++
+            process(i, j)
+            i = j + 1
+        } else i++
+    }
+    if (mode == "sync") for (i = 1; i <= N; i++) print L[i]
+    exit bad
+}
+EOF
+
+# Run the awk program on one file. Prints the rewritten file in sync mode.
+run_awk() {
+    local mode=$1 kind=$2 only=$3 f=$4
+    awk -F'\t' -v mode="$mode" -v kind="$kind" -v only="$only" -f <(printf '%s\n' "$AWK") \
+        "$states" "$f"
+}
+
+cmd_check() {
+    local bad=0 f out
+    build_states
+    # Duplicate IDs, and mixed prefixes within one project list.
+    out=$(cut -f1 "$states" | sort | uniq -d | sed 's/^/duplicate task ID: /')
+    out+=$(awk -F'\t' '{ split($1, a, "-"); p[$3 SUBSEP a[1]] = 1; f[$3] = 1 }
+        END { for (k in f) { n = 0; for (q in p) { split(q, b, SUBSEP); if (b[1] == k) n++ }
+              if (n > 1) print k ": more than one ID prefix" } }' "$states")
+    if [[ -n $out ]]; then
+        echo "$out"
+        bad=1
+    fi
+    for f in */tasks.md; do
+        run_awk check project "" "$f" || bad=1
+    done
+    while IFS= read -r f; do
+        run_awk check other "" "$f" || bad=1
+    done < <(other_files)
+    if ((bad)); then
+        echo "tasks: inconsistencies found" >&2
+        return 1
+    fi
+    echo "tasks: all checkboxes consistent"
+}
+
+# Rewrite every non-project file so that it agrees with the project lists.
+# $1 is a space-separated ID list, or empty for all.
+cmd_sync() {
+    local only=${1:-} f out
+    build_states
+    while IFS= read -r f; do
+        out=$tmp/out.md
+        run_awk sync other "$only" "$f" >"$out" 2>"$tmp/err" || true
+        cat "$tmp/err" >&2
+        cmp -s "$out" "$f" || cat "$out" >"$f"
+    done < <(other_files)
+}
+
+cmd_update() {
+    bash "$dir/conky.bash" || echo "tasks: conky not updated" >&2
+}
+
+# mark CHAR ID...: set the project line, then the lines that name it.
+cmd_mark() {
+    local ch=$1 id file line norm=()
+    shift
+    (($#)) || die "give at least one task ID, such as SS-03"
+    build_states
+    for id in "$@"; do
+        id=${id^^}
+        [[ $id =~ ^[A-Z]+-[0-9]+$ ]] || die "not a task ID: $id"
+        line=$(awk -F'\t' -v id="$id" '$1 == id { print $2 "\t" $3 "\t" $4 }' "$states")
+        [[ -n $line ]] || die "no project task $id"
+        file=$(cut -f2 <<<"$line")
+        if [[ $(cut -f1 <<<"$line") == "$ch" ]]; then
+            echo "$file:$(cut -f3 <<<"$line"): $id already [$ch]" >&2
+        else
+            sed -i -E "s/^- \[.\] (\*\*$id\*\*)/- [$ch] \1/" "$file"
+            echo "${file#./}:$(cut -f3 <<<"$line"): [$(cut -f1 <<<"$line")] -> [$ch]  $id" >&2
+        fi
+        norm+=("$id")
+    done
+    cmd_sync "${norm[*]}"
+    cmd_update
+}
+
+case ${1:-help} in
+help | -h | --help) ;;
+*) use_task_folder ;;
+esac
+
+case ${1:-help} in
+update) cmd_update ;;
+done) shift; cmd_mark x "$@" ;;
+reopen) shift; cmd_mark ' ' "$@" ;;
+drop) shift; cmd_mark - "$@" ;;
+part) shift; cmd_mark '~' "$@" ;;
+sync) cmd_sync "" ;;
+check) cmd_check ;;
+help | -h | --help) usage ;;
+*)
+    usage
+    exit 2
+    ;;
+esac

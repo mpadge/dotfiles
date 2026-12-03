@@ -35,7 +35,8 @@ nm-applet &
 lxqt-policykit-agent &
 xfce4-power-manager &
 numlockx on &
-/<path>/<to>/conky.bash
+TASKS_PATH=${TASKS_PATH:-$BASE_PATH/obsidian/mpadge/tasks} \
+    $HOME/.local/bin/conky.bash &> /tmp/conky-up.log
 
 #Start Polybar
 export index=0
