@@ -1,0 +1,14 @@
+[Unit]
+Description=Push fruux busy times to Cal.com
+
+[Service]
+Type=oneshot
+# Wait up to 2 minutes for the network and DNS before running.
+ExecStartPre=/usr/bin/sh -c 'for i in $(seq 24); do getent hosts dav.fruux.com >/dev/null && exit 0; sleep 5; done; exit 1'
+ExecStart=%h/.local/bin/cal-busy-sync
+# If the run still fails (exit 2 or 3), try again after a minute, up to 3 times.
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=default.target
