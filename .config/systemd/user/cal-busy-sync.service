@@ -1,5 +1,7 @@
 [Unit]
 Description=Push fruux busy times to Cal.com
+StartLimitIntervalSec=10min
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
