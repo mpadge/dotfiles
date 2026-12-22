@@ -1,6 +1,6 @@
 [user]
     name = mpadge
-    email = mark.padgham@email.com
+	email = mark@mpadge.eu
 [core]
     autocrlf = input
     safecrlf = true
