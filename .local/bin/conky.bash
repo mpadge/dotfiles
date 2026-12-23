@@ -312,16 +312,37 @@ EOF
     TASKS_SCRIPT=$self TASKS_REFRESH=$REFRESH \
         setsid -f conky -c "$conf" >"$log" 2>&1
 
-    # Stop picom drawing a shadow, which shows as a grey line round the window.
-    if command -v xprop >/dev/null && command -v xdotool >/dev/null; then
-        local id
-        for _ in {1..50}; do
-            id=$(xdotool search --class conky 2>/dev/null | head -n1) || true
-            [[ -n $id ]] && break
-            sleep 0.1
-        done
-        [[ -n ${id:-} ]] && xprop -id "$id" -f _COMPTON_SHADOW 32c \
-            -set _COMPTON_SHADOW 0
+    lower_window
+}
+
+# Put the window below all others. The window manager ignores 'override'
+# windows, including their 'below' hint, so this has to be done directly. Also
+# stop picom drawing a shadow, which shows as a grey line round the window.
+lower_window() {
+    local id=""
+    for _ in {1..50}; do
+        id=$(xwininfo -root -children |
+            awk '/\("Conky" "Conky"\)/ { print $1; exit }')
+        [[ -n $id ]] && xwininfo -id "$id" | grep -q IsViewable && break
+        sleep 0.1
+    done
+    if [[ -z $id ]]; then
+        echo "conky.bash: conky window not found; see $log" >&2
+        return 1
+    fi
+
+    python3 -I - "$id" <<'PY'
+import ctypes, sys
+
+x11 = ctypes.CDLL("libX11.so.6")
+x11.XOpenDisplay.restype = ctypes.c_void_p
+display = ctypes.c_void_p(x11.XOpenDisplay(None))
+x11.XLowerWindow(display, ctypes.c_ulong(int(sys.argv[1], 16)))
+x11.XCloseDisplay(display)
+PY
+
+    if command -v xprop >/dev/null; then
+        xprop -id "$id" -f _COMPTON_SHADOW 32c -set _COMPTON_SHADOW 0
     fi
 }
 
