@@ -26,6 +26,9 @@ self=$(readlink -f "${BASH_SOURCE[0]}")
 dir=$(dirname "$self") # where the scripts are
 data=${TASKS_PATH:-}
 if [[ -z $data && -f daily.md ]]; then data=$PWD; fi
+# BASE_PATH is set in .bashrc, so it is missing when started from a window
+# manager session; fall back to its usual value.
+if [[ -z $data ]]; then data=${BASE_PATH:-/data/mega}/obsidian/mpadge/tasks; fi
 export TASKS_PATH=$data
 conf="${XDG_RUNTIME_DIR:-/tmp}/conky-tasks-$UID.conf"
 log="${conf%.conf}.log"
@@ -273,7 +276,7 @@ start() {
 conky.config = {
     background = false,
     update_interval = 1,
-    double_buffer = true,
+    double_buffer = true, -- avoids flicker on each redraw
     no_buffers = true,
 
     alignment = 'top_right',
@@ -289,7 +292,7 @@ conky.config = {
     font = 'Inter Nerd Font Propo:size=10',
 
     own_window = true,
-    own_window_type = 'desktop',
+    own_window_type = 'override', -- not managed by leftwm: on every tag, untiled
     own_window_class = 'Conky', -- picom's default rules draw no shadow for this
     own_window_color = '#00000000',
     draw_borders = false,
