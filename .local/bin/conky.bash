@@ -292,7 +292,7 @@ conky.config = {
     font = 'Inter Nerd Font Propo:size=10',
 
     own_window = true,
-    own_window_type = 'override', -- not managed by leftwm: on every tag, untiled
+    own_window_type = 'desktop', -- stays below other windows, on every tag
     own_window_class = 'Conky', -- picom's default rules draw no shadow for this
     own_window_color = '#00000000',
     draw_borders = false,
@@ -306,7 +306,8 @@ conky.config = {
     lua_draw_hook_post = 'tasks_draw',
 }
 
-conky.text = [[]]
+-- Must not be empty, or a desktop window is left blank with double_buffer on.
+conky.text = [[ ]]
 EOF
 
     TASKS_SCRIPT=$self TASKS_REFRESH=$REFRESH \
